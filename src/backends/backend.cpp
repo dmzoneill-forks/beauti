@@ -32,6 +32,7 @@ namespace beauti {
 namespace {
 constexpr const char *kTensorRTProvider = "NvTensorRTRTXExecutionProvider";
 constexpr const char *kCUDAProviderLibrary = "libonnxruntime_providers_cuda.so";
+constexpr const char *kLinuxRuntimeDirectory = "beauti-runtime";
 constexpr const char *kRuntimeFileProblem = "NVIDIA runtime file ";
 void check(const OrtApi *api, OrtStatus *status)
 {
@@ -118,7 +119,7 @@ std::filesystem::path module_directory()
 
 std::string probe_cuda()
 {
-	const auto provider = module_directory() / kCUDAProviderLibrary;
+	const auto provider = module_directory() / kLinuxRuntimeDirectory / kCUDAProviderLibrary;
 	if (!std::filesystem::is_regular_file(provider))
 		return std::format("{}{} is missing; see the installation guide", kRuntimeFileProblem,
 				   provider.filename().string());
