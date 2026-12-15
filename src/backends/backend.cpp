@@ -32,6 +32,7 @@ namespace beauti {
 namespace {
 constexpr const char *kTensorRTProvider = "NvTensorRTRTXExecutionProvider";
 constexpr const char *kCUDAProviderLibrary = "libonnxruntime_providers_cuda.so";
+constexpr const char *kSharedProviderLibrary = "libonnxruntime_providers_shared.so";
 constexpr const char *kLinuxRuntimeDirectory = "beauti-runtime";
 constexpr const char *kRuntimeFileProblem = "NVIDIA runtime file ";
 void check(const OrtApi *api, OrtStatus *status)
@@ -119,18 +120,33 @@ std::filesystem::path module_directory()
 
 std::string probe_cuda()
 {
-	const auto provider = module_directory() / kLinuxRuntimeDirectory / kCUDAProviderLibrary;
+	const auto directory = module_directory() / kLinuxRuntimeDirectory;
+	const auto shared = directory / kSharedProviderLibrary;
+	const auto provider = directory / kCUDAProviderLibrary;
+	if (!std::filesystem::is_regular_file(shared))
+		return std::format("{}{} is missing; see the installation guide", kRuntimeFileProblem,
+				   shared.filename().string());
 	if (!std::filesystem::is_regular_file(provider))
 		return std::format("{}{} is missing; see the installation guide", kRuntimeFileProblem,
 				   provider.filename().string());
-	dlerror();
-	void *handle = dlopen(provider.c_str(), RTLD_NOW | RTLD_LOCAL);
-	if (!handle) {
+	// The CUDA provider imports Provider_GetHost from ORT's shared provider shim. Keep both
+	// handles alive for the module lifetime, matching ORT's own provider loading sequence.
+	static void *shared_handle = nullptr;
+	if (!shared_handle)
+		shared_handle = dlopen(shared.c_str(), RTLD_NOW | RTLD_GLOBAL);
+	if (!shared_handle) {
+		const char *error = dlerror();
+		return std::format("{}{} could not be loaded ({})", kRuntimeFileProblem,
+				   shared.filename().string(), error ? error : "unknown loader error");
+	}
+	static void *provider_handle = nullptr;
+	if (!provider_handle)
+		provider_handle = dlopen(provider.c_str(), RTLD_NOW | RTLD_LOCAL);
+	if (!provider_handle) {
 		const char *error = dlerror();
 		return std::format("{}{} could not be loaded ({})", kRuntimeFileProblem,
 				   provider.filename().string(), error ? error : "unknown loader error");
 	}
-	dlclose(handle);
 	return "";
 }
 #endif
