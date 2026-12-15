@@ -53,7 +53,14 @@ A successful provider smoke test should create a CUDA session and run the optimi
 CUDA session and inference succeeded
 ```
 
-If the provider or one of its dependencies is unavailable, Beauti keeps the CPU choice and reports the CPU fallback status. The provider is advertised first only in a CUDA-enabled Linux build.
+A direct engine initialization can be checked with the installed worker:
+
+```sh
+/usr/lib64/obs-plugins/beauti-bench --backend cuda \
+  --models /usr/share/obs/obs-plugins/beauti/models </dev/null
+```
+
+The command should exit with status 0 after creating the CUDA sessions. If the provider or one of its dependencies is unavailable, Beauti keeps the CPU choice and reports the CPU fallback status. The provider is advertised first only in a CUDA-enabled Linux build.
 
 ## Limitations
 
